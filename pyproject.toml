@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "curator"
+version = "0.1.0"
+description = "Automates the cleanup and archival of old log files based on defined retention policies."
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "Your Name", email = "your.email@example.com"},
+]
+keywords = ["log management", "log cleanup", "archival", "automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Archiving",
+    "Topic :: System :: Filesystems",
+    "Topic :: System :: Logging",
+]
+
+dependencies = [
+    "toml", # For parsing TOML configuration files
+]
+
+[project.urls]
+"Homepage" = "https://github.com/your-org/curator"
+"Repository" = "https://github.com/your-org/curator"
+"Bug Tracker" = "https://github.com/your-org/curator/issues"
+
+[project.scripts]
+curator = "curator.cli:main"
+
+# Configuration for setuptools to discover packages in the 'src' directory.
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-dir]
+"" = "src"
