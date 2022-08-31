@@ -1,2 +1,2 @@
-# Runtime dependencies for Curator
-toml # For parsing TOML-based configuration files
+# requirements.txt
+PyYAML
