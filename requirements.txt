@@ -1,2 +1,1 @@
-# requirements.txt
-PyYAML
+PyYAML>=6.0
