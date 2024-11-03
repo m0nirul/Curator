@@ -1,82 +1,61 @@
+import os
 import yaml
+from typing import Dict, Any, List
 
-# Default values for policy parameters if not specified in the configuration file.
-DEFAULT_POLICY = {
-    "path": ".",  # The directory path to scan. Default to current directory.
-    "recursive": False, # Whether to scan subdirectories recursively.
-    "include": ["*.log"], # List of glob patterns for files to include.
-    "exclude": [], # List of glob patterns for files to exclude.
-    "age_days_delete": None, # Files older than this age (in days) will be deleted. None means no deletion.
-    "age_days_archive": None, # Files older than this age (in days) will be archived. None means no archiving.
-    "archive_format": "gz" # The compression format for archiving (e.g., 'gz', 'bz2', 'xz', 'zip').
+DEFAULT_POLICY_SCHEMA = {
+    "directories": [],
+    "policies": [
+        {
+            "name": "default_cleanup",
+            "type": "delete",
+            "age_days": 30,
+            "pattern": "*.log"
+        }
+    ]
 }
 
-class Config:
+def load_config(config_path: str) -> Dict[str, Any]:
     """
-    Handles loading and parsing of the application's configuration file.
-    Supports YAML format for policy definitions and global settings.
+    Loads the configuration from a YAML file.
+    If the file does not exist, returns the default policy schema.
+    If the file is invalid YAML, raises a ValueError.
     """
-    def __init__(self, config_path: str):
-        self._raw_config = {}
+    user_config = {}
+
+    if not os.path.exists(config_path):
+        print(f"INFO: Configuration file '{config_path}' not found. Using default policy schema.")
+    else:
         try:
             with open(config_path, 'r') as f:
-                self._raw_config = yaml.safe_load(f) or {}
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Configuration file not found: {config_path}")
+                user_config = yaml.safe_load(f)
+                if user_config is None: # Handle empty YAML file
+                    user_config = {}
         except yaml.YAMLError as e:
             raise ValueError(f"Error parsing configuration file '{config_path}': {e}")
+        except Exception as e:
+            raise IOError(f"Error reading configuration file '{config_path}': {e}")
 
-        self.policies = []
-        self._load_policies()
+    # Merge user_config with default schema to ensure all expected keys are present
+    # and provide default values if not specified by the user.
+    config = DEFAULT_POLICY_SCHEMA.copy()
+    
+    # Deep merge for dictionaries, simple update for top-level keys
+    for key, default_value in DEFAULT_POLICY_SCHEMA.items():
+        if key in user_config:
+            if isinstance(default_value, dict) and isinstance(user_config[key], dict):
+                config[key] = default_value.copy() # Start with defaults
+                config[key].update(user_config[key]) # Overlay user values
+            elif isinstance(default_value, list) and isinstance(user_config[key], list):
+                config[key] = user_config[key] # If user provides a list, use it directly
+            else:
+                config[key] = user_config[key] # Otherwise, just use the user value
 
-    def _load_policies(self):
-        """
-        Parses the 'policies' section from the raw configuration,
-        applying default values and performing basic validation.
-        """
-        policies_data = self._raw_config.get("policies", [])
-        if not isinstance(policies_data, list):
-            raise ValueError("Configuration 'policies' section must be a list.")
+    # Basic validation for lists
+    if not isinstance(config.get('policies'), list):
+        print(f"WARNING: 'policies' section in '{config_path}' is not a valid list. Using default policies.")
+        config['policies'] = DEFAULT_POLICY_SCHEMA['policies']
+    if not isinstance(config.get('directories'), list):
+        print(f"WARNING: 'directories' section in '{config_path}' is not a valid list. Using default directories.")
+        config['directories'] = DEFAULT_POLICY_SCHEMA['directories']
 
-        for i, policy_raw in enumerate(policies_data):
-            if not isinstance(policy_raw, dict):
-                raise ValueError(f"Each policy in 'policies' must be a dictionary (policy index {i}).")
-
-            # Merge with default policy values to ensure all keys exist
-            policy = DEFAULT_POLICY.copy()
-            policy.update(policy_raw)
-
-            # Basic validation for required fields and types
-            if not policy.get("path"):
-                raise ValueError(f"Policy at index {i} is missing a 'path' specification.")
-
-            for key in ["age_days_delete", "age_days_archive"]:
-                value = policy.get(key)
-                if value is not None:
-                    try:
-                        policy[key] = int(value)
-                        if policy[key] < 0:
-                            raise ValueError # Catch negative values
-                    except ValueError:
-                        raise ValueError(f"Policy at index {i}: '{key}' must be a non-negative integer or None.")
-
-            for key in ["include", "exclude"]:
-                if not isinstance(policy.get(key), list):
-                    raise ValueError(f"Policy at index {i}: '{key}' must be a list of glob patterns.")
-
-            if not isinstance(policy.get("recursive"), bool):
-                raise ValueError(f"Policy at index {i}: 'recursive' must be a boolean value.")
-
-            self.policies.append(policy)
-
-    def get_policies(self) -> list[dict]:
-        """
-        Returns the list of parsed and validated policies.
-        """
-        return self.policies
-
-    def get_global_setting(self, key: str, default=None):
-        """
-        Retrieves a global setting from the configuration.
-        """
-        return self._raw_config.get(key, default)
+    return config
